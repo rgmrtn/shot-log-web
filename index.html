@@ -42,7 +42,8 @@
 </main>
 <script>
   const SHOT = ["frame", "exposure", "time", "offset", "lat", "lon", "alt", "quality", "delay", "sun",
-                "lens", "mode", "aperture", "shutter"];
+                "lens", "mode", "aperture", "shutter", "weather", "temp"];
+  const OLD_SHOT = 14;  // before weather was added
   const $ = id => document.getElementById(id);
   const two = n => String(n).padStart(2, "0");
 
@@ -60,15 +61,16 @@
     if (parts[0] !== "v=1") throw new Error("unknown version");
     if (parts.length < 4 || parts.pop() !== "end") throw new Error("cut off");
     const [id, camera, film, push, format, length, first, total] = parts[1].split(",");
-    const lenses = parts[2].split(",").map(decode);
+    const words = parts[2].split(",").map(decode);
     const shots = parts.slice(3).map(line => {
       const values = line.split(",");
-      if (values.length !== SHOT.length) throw new Error("bad shot");
-      const shot = Object.fromEntries(SHOT.map((name, i) => [name, values[i]]));
-      shot.lens = lenses[shot.lens];
+      if (values.length !== SHOT.length && values.length !== OLD_SHOT) throw new Error("bad shot");
+      const shot = Object.fromEntries(SHOT.map((name, i) => [name, values[i] || ""]));
+      shot.lens = words[shot.lens];
+      shot.weather = shot.weather && words[shot.weather];
       const utc = new Date(shot.time * 1000);
       const local = new Date((Number(shot.time) + shot.offset * 60) * 1000);
-      if (shot.lens === undefined || isNaN(utc) || isNaN(local)) throw new Error("bad shot");
+      if (shot.lens === undefined || shot.weather === undefined || isNaN(utc) || isNaN(local)) throw new Error("bad shot");
       shot.utc = utc.toISOString().replace(".000", "");
       shot.local = local.toISOString().slice(0, 19);
       return shot;
@@ -81,14 +83,18 @@
     return [shot.mode, shot.aperture && "f/" + shot.aperture, shot.shutter].filter(Boolean).join(" ");
   }
 
+  function weather(shot) {
+    return [shot.weather, shot.temp && shot.temp + "°C"].filter(Boolean).join(" ");
+  }
+
   function csv(roll) {
     // Quoted where needed. A leading ' stops a spreadsheet from running a name as a formula.
     const text = v => { v = /^[=+\-@]/.test(v) ? "'" + v : v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     const rows = roll.shots.map(s => [roll.id, text(roll.camera), text(roll.film), roll.push, roll.format,
       s.frame, s.exposure, s.local, s.offset, s.lat, s.lon, s.alt, s.quality, s.delay, s.sun,
-      text(s.lens), s.mode, s.aperture, s.shutter].join(","));
+      text(s.lens), s.mode, s.aperture, s.shutter, s.temp, text(s.weather)].join(","));
     return "roll,camera,film,push,format,frame,exposure,local_time,utc_offset_min,lat,lon,alt_m,gps_quality,"
-      + "gps_delay_s,sun_deg,lens,mode,aperture,shutter\r\n" + rows.join("\r\n") + "\r\n";
+      + "gps_delay_s,sun_deg,lens,mode,aperture,shutter,temp_c,weather\r\n" + rows.join("\r\n") + "\r\n";
   }
 
   function gpx(roll) {
@@ -97,7 +103,7 @@
       + 'xmlns="http://www.topografix.com/GPX/1/1">\n' + roll.shots.filter(s => s.lat).map(s =>
         `<wpt lat="${xml(s.lat)}" lon="${xml(s.lon)}">` + (s.alt && `<ele>${xml(s.alt)}</ele>`)
         + `<time>${s.utc}</time><name>${xml("Frame " + s.frame + (s.exposure > 1 ? " x" + s.exposure : ""))}</name>`
-        + `<desc>${xml([roll.film, s.lens, exposure(s)].join(", "))}</desc></wpt>\n`).join("") + "</gpx>\n";
+        + `<desc>${xml([roll.film, s.lens, exposure(s), weather(s)].filter(Boolean).join(", "))}</desc></wpt>\n`).join("") + "</gpx>\n";
   }
 
   // The share sheet on phones, a normal download elsewhere.
@@ -137,11 +143,15 @@
       const body = add(row, "div", "", "shot");
       add(body, "span", s.lens + ", " + exposure(s));
       add(body, "span", s.local.replace("T", " ").slice(0, 16), "dim");
+      if (weather(s)) add(body, "span", weather(s), "dim");
       add(body, "span", s.lat ? s.lat + ", " + s.lon : "No location", "dim");
     }
     $("csv").onclick = () => save(roll, "csv", "text/csv", csv(roll));
     $("gpx").onclick = () => save(roll, "gpx", "application/gpx+xml", gpx(roll));
-    $("gpx").disabled = !roll.shots.some(s => s.lat);
+    if (!roll.shots.some(s => s.lat)) {
+      $("gpx").disabled = true;
+      $("gpx").textContent = "No places to save";
+    }
     $("roll").hidden = false;
   }
 
