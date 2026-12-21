@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; script-src 'unsafe-inline'">
 <title>Dialframe</title>
 <style>
   /* Baumans, Copyright (c) 2011, Cyreal (www.cyreal.org), SIL Open Font License 1.1, openfontlicense.org.
@@ -33,6 +33,51 @@
   .dim { color: #5b5042; font-size: .9rem }
   a { color: #b3370f }
   table { display: none }
+
+  /* The home page, for when there is no roll. */
+  #home h1 { font-size: clamp(3rem, 7.6vw, 6rem); line-height: .97; letter-spacing: -.02em; margin: 0 0 1.5rem }
+  #home h2 { font: 400 clamp(2rem, 4vw, 2.75rem)/1.05 Baumans, 'Century Gothic', 'Avenir Next', sans-serif; margin: 0 0 1rem }
+  #home h3 { font: 400 1.75rem/1.1 Baumans, 'Century Gothic', 'Avenir Next', sans-serif; margin: 0 0 .6rem }
+  #home h1, #home h2 { text-wrap: balance }
+  #home p { max-width: 34rem }
+  .lead { font-size: 1.25rem; line-height: 1.4 }
+  .wide { max-width: 72rem; margin: 0 auto; padding: 3.5rem 1rem }
+  .word { display: block; width: 8.5rem }
+  .button { display: inline-block; font-weight: 700; padding: .8rem 1.2rem; border-radius: .5rem; background: #b3370f;
+            color: #fff; text-decoration: none }
+  .film { position: relative; background: #0a0a0b; height: 60vw; padding: 7.4vw 0 }
+  .film::before, .film::after { content: ""; position: absolute; left: 0; right: 0; height: 3.5vw;
+      background: repeating-linear-gradient(90deg, #0a0a0b 0 1.2vw, #efe4cc 1.2vw 4.2vw, #0a0a0b 4.2vw 6.2vw) }
+  .film::before { top: 2vw }
+  .film::after { bottom: 2vw }
+  .sky { position: relative; height: 100%; overflow: hidden; background: #e3521a }
+  .sky svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
+  .say { padding: 2rem 1rem 0 }
+  .say .word { margin-top: 1.5rem }
+  .two { display: grid; gap: 2.5rem }
+  .watch { display: block; width: min(17.5rem, 80vw); height: auto; border: .7rem solid #0a0a0b; border-radius: 50%; margin: 0 auto }
+  .keys { margin: 1.5rem 0 0 }
+  .keys div { display: grid; grid-template-columns: 5.5rem 1fr; padding: .7rem 0; border-top: 1px solid #cdbf9f }
+  .keys dt { font-weight: 700 }
+  .keys dd { margin: 0 }
+  .sheet { background: #f8f1e1 }
+  .sheet ol { margin: 0 0 1.5rem }
+  .apps section { padding: 1.2rem 0; border-top: 1px solid #cdbf9f }
+  .yours { background: #d9ccb0 }
+  @media (min-width: 50rem) {
+    .wide { padding: 5rem 2.5rem }
+    .hero { display: grid; grid-template-columns: 1fr 1fr; min-height: min(46rem, 92vh) }
+    .hero .film { order: 2; height: auto; padding: 4.6vw 0 }
+    .hero .film::before, .hero .film::after { height: 2.2vw;
+      background: repeating-linear-gradient(90deg, #0a0a0b 0 .8vw, #efe4cc .8vw 2.7vw, #0a0a0b 2.7vw 4vw) }
+    .hero .film::before { top: 1.2vw }
+    .hero .film::after { bottom: 1.2vw }
+    .hero .say { display: flex; flex-direction: column; justify-content: center; padding: 3rem 2.5rem 3rem max(2.5rem, calc(50vw - 33.5rem)) }
+    .hero .word { width: 10.5rem }
+    .two { grid-template-columns: 1fr 1fr; gap: 4rem; align-items: center }
+    .apps { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 0 3rem }
+  }
+  .foot { font-size: .875rem; line-height: 1.45; color: #5b5042; padding-top: 2.5rem; padding-bottom: 2.5rem }
   @page { size: landscape; margin: 12mm }
   @media print {
     body { background: #fff; color: #000; font-size: 9pt }
@@ -51,10 +96,85 @@
 </style>
 </head>
 <body>
-<main>
+<div id="home">
+  <header class="hero">
+    <div class="film" aria-hidden="true"><div class="sky"><svg viewBox="0 0 100 100"><path d="M-900 68h1900v900h-1900z" fill="#1d1712"/><path d="M16 68a34 34 0 0 1 68 0z" fill="#e8b04a"/><path d="M7.7 24.3V7.7H24.3M75.7 7.7H92.3V24.3M92.3 75.7V92.3H75.7M24.3 92.3H7.7V75.7" fill="none" stroke="#f4efe4" stroke-width="3.7"/></svg></div></div>
+    <div class="say">
+      <h1>Remember every frame.</h1>
+      <p class="lead">Your camera takes the picture. It won't tell you how. Dialframe keeps the time, the place and the
+        settings of every photo you take on film, from your watch.</p>
+      <svg class="word" role="img" aria-label="Dialframe" viewBox="0 -36 746.0 136"><g fill="none" stroke="currentColor" stroke-width="20"><path transform="translate(0)" d="M67.53,14.05 A40,40 0 1 0 90,50 M90.0,-36 V100"/><path transform="translate(115.0)" d="M10.0,0 V100"/><path transform="translate(147.0)" d="M68.78,14.68 A40,40 0 1 0 67.53,85.95 M68.78,14.68 A40,40 0 0 1 90.0,50.0 M90.0,0 V100"/><path transform="translate(262.0)" d="M10.0,-36 V100"/><path transform="translate(290.0)" d="M17.0,100 V1.0 A27,27 0 0 1 44.0,-26.0 H50.0 M0,10.0 H48.0"/><path transform="translate(349.0)" d="M10.0,100 V38.0 A28,28 0 0 1 38.0,10.0 H44.0"/><path transform="translate(395.0)" d="M68.78,14.68 A40,40 0 1 0 67.53,85.95 M68.78,14.68 A40,40 0 0 1 90.0,50.0 M90.0,0 V100"/><path transform="translate(510.0)" d="M10.0,100 V36.0 A26,26 0 0 1 62.0,36.0 V100 M62.0,36.0 A26,26 0 0 1 114.0,36.0 V100"/><path transform="translate(646.0)" d="M10.0,50.0 H100.0 M90,50 A40,40 0 1 0 73.51,82.36"/></g><circle cx="125.0" cy="-23.6" r="12.4" fill="#e3521a"/></svg>
+    </div>
+  </header>
+
+  <div class="wide two">
+    <img class="watch" width="280" height="280" alt="The watch app, ready for frame 24 of 36: Color 200 in a 35mm SLR, 50mm at f/8, golden hour in 34 minutes" src="data:image/png;base64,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">
+    <div>
+      <h2>One press, and get on with the picture.</h2>
+      <p>Tell the watch once what's in the camera. After that, each frame takes one button, even with cold hands and no
+        signal.</p>
+      <dl class="keys">
+        <div><dt>START</dt><dd>Saves the frame with the settings you used last.</dd></div>
+        <div><dt>DOWN</dt><dd>Saves it first, then lets you change them.</dd></div>
+        <div><dt>UP</dt><dd>Shows what you've shot.</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <div class="sheet"><div class="wide two">
+    <div>
+      <h2>Then your scans come back.</h2>
+      <p>Send the roll to your phone and there it is, frame by frame. Print it to file with your negatives, or save it to
+        use with your scans.</p>
+      <p><a class="button" href="#v=1;12,35mm~20SLR,Color~20200,0,135,36,12,3;50mm~20f/1.8,Fair,Clear,Tripod;12,1,1791146460,-180,44.491600,-63.918500,9,4,2,11,0,Av,8,1/250,1,14,,,,;13,1,1791148800,-180,44.492000,-63.917600,11,4,3,4.1,0,Av,2.8,1/125,2,13,,,,;14,1,1791151500,-180,44.491800,-63.918900,8,4,2,-4,0,M,11,8s,2,11,,,,3;end">Open a sample roll</a></p>
+    </div>
+    <ol>
+      <li><div class="frame">12</div><div class="shot"><span>50mm f/1.8, Av f/8 1/250</span><span class="dim">2026-10-04 17:41</span><span class="dim">Fair 14°C</span></div></li>
+      <li><div class="frame">13</div><div class="shot"><span>50mm f/1.8, Av f/2.8 1/125</span><span class="dim">2026-10-04 18:20</span><span class="dim">Clear 13°C</span></div></li>
+      <li><div class="frame">14</div><div class="shot"><span>50mm f/1.8, M f/11 8s</span><span class="tags">Tripod</span><span class="dim">2026-10-04 19:05</span><span class="dim">Clear 11°C</span></div></li>
+    </ol>
+  </div></div>
+
+  <div class="wide">
+    <h2>Three small tools.</h2>
+    <div class="apps">
+      <section>
+        <h3>Dialframe</h3>
+        <p>The watch app. For 35mm, 120, sheet and instant film. It knows double exposures, times long ones, and buzzes
+          when the roll is running out.</p>
+        <p class="dim">For round Garmin watches with five buttons.</p>
+      </section>
+      <section>
+        <h3>Dialframe Light</h3>
+        <p>The next golden hour, one press from your watch face. Worked out on the watch, anywhere on earth.</p>
+        <p class="dim">For older watches of the same kind. Newer ones have it inside Dialframe.</p>
+      </section>
+      <section>
+        <h3>Dialframe Scans</h3>
+        <p>Writes the roll into your scans, so your photo program shows the lens, the settings, the date and the place. It
+          makes copies and leaves your scans alone.</p>
+        <p class="dim">For Windows, with JPEG and TIFF scans.</p>
+      </section>
+    </div>
+    <p><strong>We're still testing.</strong> None of them is in a store yet.</p>
+  </div>
+
+  <div class="yours"><div class="wide">
+    <h2>Your data stays yours.</h2>
+    <p>No accounts, no ads, no tracking. Your shots stay on your watch until you send a roll to your phone, and even then
+      the roll never reaches us. This page has no cookies and no trackers.</p>
+  </div></div>
+
+  <footer class="wide foot">
+    <p>Already have Dialframe on your watch? Hold UP and choose Send to phone. Your roll opens here.</p>
+    <p>Questions: <a href="mailto:support@rgmrtn.com">support@rgmrtn.com</a></p>
+    <p>Dialframe is not made or endorsed by Garmin.</p>
+  </footer>
+</div>
+<main id="page" hidden>
   <svg role="img" aria-label="Dialframe" viewBox="0 -36 746.0 136"><g fill="none" stroke="currentColor" stroke-width="20"><path transform="translate(0)" d="M67.53,14.05 A40,40 0 1 0 90,50 M90.0,-36 V100"/><path transform="translate(115.0)" d="M10.0,0 V100"/><path transform="translate(147.0)" d="M68.78,14.68 A40,40 0 1 0 67.53,85.95 M68.78,14.68 A40,40 0 0 1 90.0,50.0 M90.0,0 V100"/><path transform="translate(262.0)" d="M10.0,-36 V100"/><path transform="translate(290.0)" d="M17.0,100 V1.0 A27,27 0 0 1 44.0,-26.0 H50.0 M0,10.0 H48.0"/><path transform="translate(349.0)" d="M10.0,100 V38.0 A28,28 0 0 1 38.0,10.0 H44.0"/><path transform="translate(395.0)" d="M68.78,14.68 A40,40 0 1 0 67.53,85.95 M68.78,14.68 A40,40 0 0 1 90.0,50.0 M90.0,0 V100"/><path transform="translate(510.0)" d="M10.0,100 V36.0 A26,26 0 0 1 62.0,36.0 V100 M62.0,36.0 A26,26 0 0 1 114.0,36.0 V100"/><path transform="translate(646.0)" d="M10.0,50.0 H100.0 M90,50 A40,40 0 1 0 73.51,82.36"/></g><circle cx="125.0" cy="-23.6" r="12.4" fill="#e3521a"/></svg>
-  <h1 id="title">Fixed in time and place.</h1>
-  <p id="info">On the watch, hold UP and choose Send to phone.</p>
+  <h1 id="title"></h1>
+  <p id="info"></p>
   <div id="roll" hidden>
     <div class="actions">
       <button id="csv">Save CSV</button>
@@ -230,6 +350,9 @@
     $("info").textContent = "The link did not arrive in one piece (" + e.message + "). Your roll is still on the watch. Send it again.";
   }
   if (roll) show(roll);
+  // Neither a roll nor a damaged link: this is a visitor.
+  $("page").hidden = !$("title").textContent;
+  $("home").hidden = !$("page").hidden;
   // A second roll opened in the same tab only changes the part after the #.
   addEventListener("hashchange", () => location.reload());
 </script>
