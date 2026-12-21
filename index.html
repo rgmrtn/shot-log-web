@@ -25,6 +25,22 @@
   .shot span { display: block }
   .tags { font-weight: 600; font-size: .9rem }
   .dim { color: #5b5042; font-size: .9rem }
+  a { color: #8f2a0a }
+  table { display: none }
+  @page { size: landscape; margin: 12mm }
+  @media print {
+    body { background: #fff; color: #000; font-size: 9pt }
+    main { max-width: none; padding: 0 }
+    h1 { font-size: 16pt }
+    #info { margin-bottom: 4mm }
+    #roll > :not(table) { display: none }
+    table { display: table; width: 100%; border-collapse: collapse }
+    th { text-align: left; border-bottom: 1.2pt solid #000 }
+    th, td { padding: 1.2mm 2mm 1.2mm 0; vertical-align: top }
+    td { border-bottom: .4pt solid #999; overflow-wrap: anywhere }
+    td:first-child { font-weight: 700; white-space: nowrap }
+    tr { break-inside: avoid }
+  }
 </style>
 </head>
 <body>
@@ -35,10 +51,16 @@
     <div class="actions">
       <button id="csv">Save CSV</button>
       <button id="gpx">Save GPX</button>
+      <button id="print">Print</button>
     </div>
-    <p class="dim">CSV has every shot. GPX has the places, for maps. The roll is in this page's address and is not
-      sent to the website, but anyone you give the address to can see it.</p>
+    <p class="dim">CSV has every shot. GPX has the places, for maps. Print makes a sheet to file with your negatives.
+      The roll is in this page's address and is not sent to the website, but anyone you give the address to can see it.
+      A place opens in Google Maps, which tells Google that location.</p>
     <ol id="shots"></ol>
+    <table>
+      <thead><tr><th>Frame<th>Lens<th>Exposure<th>Filter, flash<th>Taken<th>Place<th>Weather<th>Notes</tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
   </div>
 </main>
 <script>
@@ -68,6 +90,7 @@
       if (values.length !== SHOT.length && !OLDER.includes(values.length)) throw new Error("bad shot");
       const shot = Object.fromEntries(SHOT.map((name, i) => [name, values[i] || ""]));
       for (const name of ["lens", "weather", "comp", "filter"]) shot[name] = shot[name] && words[shot[name]];
+      shot.shutter = decode(shot.shutter);  // "2m 30s" has a space
       shot.tags = shot.tags && shot.tags.split(".").map(i => words[i]);
       const utc = new Date(shot.time * 1000);
       const local = new Date((Number(shot.time) + shot.offset * 60) * 1000);
@@ -97,6 +120,13 @@
 
   function weather(shot) {
     return [shot.weather, shot.temp && shot.temp + "°C"].filter(Boolean).join(" ");
+  }
+
+  // "12", "12 x2" for a second exposure, "7 (4A)" for a sheet in side A of holder 4.
+  function frameNote(roll, shot) {
+    const sheet = ["4x5", "5x7", "8x10"].includes(roll.format);
+    const n = Number(shot.frame);
+    return [sheet && Math.ceil(n / 2) + (n % 2 ? "A" : "B"), shot.exposure > 1 && "x" + shot.exposure].filter(Boolean).join(" ");
   }
 
   function csv(roll) {
@@ -146,20 +176,33 @@
     const push = Number(roll.push);
     $("title").textContent = roll.film + (push ? (push > 0 ? " +" : " ") + push : "");
     const last = roll.first + roll.shots.length - 1;
-    $("info").textContent = roll.camera + ", roll " + roll.id + ", " + (roll.shots.length < roll.total
+    document.title = "Roll " + roll.id + " " + roll.film;
+    $("info").textContent = roll.camera + ", " + (roll.format === "135" ? "35mm" : roll.format) + ", roll " + roll.id + ", " + (roll.shots.length < roll.total
       ? "shots " + roll.first + " to " + last + " of " + roll.total + ". Send the other parts from the watch too."
       : roll.total + (roll.total === 1 ? " shot" : " shots"));
     for (const s of roll.shots) {
       const row = $("shots").appendChild(document.createElement("li"));
       const frame = add(row, "div", s.frame, "frame");
-      if (s.exposure > 1) add(frame, "small", "x" + s.exposure);
+      const note = frameNote(roll, s);
+      if (note) add(frame, "small", note);
       const body = add(row, "div", "", "shot");
       add(body, "span", s.lens + ", " + exposure(s));
       if (extras(s)) add(body, "span", extras(s));
       if (s.tags) add(body, "span", s.tags.join(", "), "tags");
-      add(body, "span", s.local.replace("T", " ").slice(0, 16), "dim");
+      const taken = s.local.replace("T", " ").slice(0, 16);
+      add(body, "span", taken, "dim");
       if (weather(s)) add(body, "span", weather(s), "dim");
-      add(body, "span", s.lat ? s.lat + ", " + s.lon : "No location", "dim");
+      const place = s.lat && s.lat + ", " + s.lon;
+      const where = add(body, "span", place ? "" : "No location", "dim");
+      if (place) {
+        const map = add(where, "a", place);
+        map.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s.lat + "," + s.lon);
+        map.target = "_blank";
+        map.rel = "noopener noreferrer";
+      }
+      const line = $("rows").appendChild(document.createElement("tr"));
+      for (const text of [s.frame + (note && " (" + note + ")"), s.lens, exposure(s), extras(s), taken, place,
+        weather(s), s.tags && s.tags.join(", ")]) add(line, "td", text);
     }
     $("csv").onclick = () => save(roll, "csv", "text/csv", csv(roll));
     $("gpx").onclick = () => save(roll, "gpx", "application/gpx+xml", gpx(roll));
@@ -167,6 +210,7 @@
       $("gpx").disabled = true;
       $("gpx").textContent = "No places to save";
     }
+    $("print").onclick = () => print();
     $("roll").hidden = false;
   }
 
