@@ -23,6 +23,7 @@
   .frame small { display: block; font-size: .75rem; font-weight: 400 }
   .shot { overflow-wrap: anywhere }
   .shot span { display: block }
+  .tags { font-weight: 600; font-size: .9rem }
   .dim { color: #5b5042; font-size: .9rem }
 </style>
 </head>
@@ -42,10 +43,10 @@
 </main>
 <script>
   const SHOT = ["frame", "exposure", "time", "offset", "lat", "lon", "alt", "quality", "delay", "sun",
-                "lens", "mode", "aperture", "shutter", "weather", "temp"];
-  const OLD_SHOT = 14;  // before weather was added
+                "lens", "mode", "aperture", "shutter", "weather", "temp",
+                "comp", "filter", "flash", "tags"];
+  const OLDER = [14, 16];  // fields in a shot before weather, and before compensation
   const $ = id => document.getElementById(id);
-  const two = n => String(n).padStart(2, "0");
 
   // Names use ~ and two hex digits for anything but plain letters and digits.
   function decode(text) {
@@ -64,13 +65,13 @@
     const words = parts[2].split(",").map(decode);
     const shots = parts.slice(3).map(line => {
       const values = line.split(",");
-      if (values.length !== SHOT.length && values.length !== OLD_SHOT) throw new Error("bad shot");
+      if (values.length !== SHOT.length && !OLDER.includes(values.length)) throw new Error("bad shot");
       const shot = Object.fromEntries(SHOT.map((name, i) => [name, values[i] || ""]));
-      shot.lens = words[shot.lens];
-      shot.weather = shot.weather && words[shot.weather];
+      for (const name of ["lens", "weather", "comp", "filter"]) shot[name] = shot[name] && words[shot[name]];
+      shot.tags = shot.tags && shot.tags.split(".").map(i => words[i]);
       const utc = new Date(shot.time * 1000);
       const local = new Date((Number(shot.time) + shot.offset * 60) * 1000);
-      if (shot.lens === undefined || shot.weather === undefined || isNaN(utc) || isNaN(local)) throw new Error("bad shot");
+      if (!shot.lens || Object.values(shot).concat(shot.tags).includes(undefined) || isNaN(utc) || isNaN(local)) throw new Error("bad shot");
       shot.utc = utc.toISOString().replace(".000", "");
       shot.local = local.toISOString().slice(0, 19);
       return shot;
@@ -80,7 +81,18 @@
   }
 
   function exposure(shot) {
-    return [shot.mode, shot.aperture && "f/" + shot.aperture, shot.shutter].filter(Boolean).join(" ");
+    return [shot.mode, shot.aperture && "f/" + shot.aperture, shot.shutter,
+      shot.comp && "(" + shot.comp + " EV)"].filter(Boolean).join(" ");
+  }
+
+  function extras(shot) {
+    return [shot.filter && shot.filter + " filter", shot.flash && "Flash"].filter(Boolean).join(", ");
+  }
+
+  // "-1 2/3" to -1.67, which a spreadsheet reads as a number and not a date.
+  function decimal(comp) {
+    const [, sign, whole, top, bottom] = /^([+-])(?:(\d+)(?: |$))?(?:(\d)\/(\d))?$/.exec(comp) || [];
+    return sign ? String(Number(((sign === "-" ? -1 : 1) * (Number(whole || 0) + (top ? top / bottom : 0))).toFixed(2))) : "";
   }
 
   function weather(shot) {
@@ -92,9 +104,10 @@
     const text = v => { v = /^[=+\-@]/.test(v) ? "'" + v : v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     const rows = roll.shots.map(s => [roll.id, text(roll.camera), text(roll.film), roll.push, roll.format,
       s.frame, s.exposure, s.local, s.offset, s.lat, s.lon, s.alt, s.quality, s.delay, s.sun,
-      text(s.lens), s.mode, s.aperture, s.shutter, s.temp, text(s.weather)].join(","));
+      text(s.lens), s.mode, s.aperture, s.shutter, s.temp, text(s.weather),
+      decimal(s.comp), text(s.filter), text(s.flash), text(s.tags && s.tags.join("; "))].join(","));
     return "roll,camera,film,push,format,frame,exposure,local_time,utc_offset_min,lat,lon,alt_m,gps_quality,"
-      + "gps_delay_s,sun_deg,lens,mode,aperture,shutter,temp_c,weather\r\n" + rows.join("\r\n") + "\r\n";
+      + "gps_delay_s,sun_deg,lens,mode,aperture,shutter,temp_c,weather,compensation_ev,filter,flash,tags\r\n" + rows.join("\r\n") + "\r\n";
   }
 
   function gpx(roll) {
@@ -103,7 +116,7 @@
       + 'xmlns="http://www.topografix.com/GPX/1/1">\n' + roll.shots.filter(s => s.lat).map(s =>
         `<wpt lat="${xml(s.lat)}" lon="${xml(s.lon)}">` + (s.alt && `<ele>${xml(s.alt)}</ele>`)
         + `<time>${s.utc}</time><name>${xml("Frame " + s.frame + (s.exposure > 1 ? " x" + s.exposure : ""))}</name>`
-        + `<desc>${xml([roll.film, s.lens, exposure(s), weather(s)].filter(Boolean).join(", "))}</desc></wpt>\n`).join("") + "</gpx>\n";
+        + `<desc>${xml([roll.film, s.lens, exposure(s), extras(s), weather(s), s.tags && s.tags.join(", ")].filter(Boolean).join(", "))}</desc></wpt>\n`).join("") + "</gpx>\n";
   }
 
   // The share sheet on phones, a normal download elsewhere.
@@ -142,6 +155,8 @@
       if (s.exposure > 1) add(frame, "small", "x" + s.exposure);
       const body = add(row, "div", "", "shot");
       add(body, "span", s.lens + ", " + exposure(s));
+      if (extras(s)) add(body, "span", extras(s));
+      if (s.tags) add(body, "span", s.tags.join(", "), "tags");
       add(body, "span", s.local.replace("T", " ").slice(0, 16), "dim");
       if (weather(s)) add(body, "span", weather(s), "dim");
       add(body, "span", s.lat ? s.lat + ", " + s.lon : "No location", "dim");
