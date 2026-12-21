@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Link test</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; text-align: center; padding: 1.5rem;
+         box-sizing: border-box; background: #efe4cc; color: #1d1712; font: 1.1rem/1.5 system-ui, sans-serif }
+  h1 { font-size: 3.4rem; letter-spacing: -.04em; line-height: 1; margin: 0 0 1rem }
+  .ok { color: #2c6e2f } .bad { color: #b3370f }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="result">Waiting</h1>
+  <p id="detail">Open this page from the link test on the watch.</p>
+</main>
+<script>
+  // The link holds blocks of 100 characters, each starting with its number.
+  const FILL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef";
+  const match = /^#t=(\d+)\.(.*)$/.exec(location.hash);
+  if (match) {
+    const sent = Number(match[1]);
+    const got = match[2];
+    let good = 0;
+    while (good < sent && got.substr(good, 100) === String(good / 100).padStart(3, "0") + "." + FILL) good += 100;
+    const ok = good === sent && got.length === sent;
+    const result = document.getElementById("result");
+    result.textContent = ok ? sent + " OK" : good + " of " + sent;
+    result.className = ok ? "ok" : "bad";
+    document.getElementById("detail").textContent = ok
+      ? "The whole link arrived. Try the next size."
+      : "The link arrived with " + got.length + " characters. The first " + good + " are correct.";
+  }
+</script>
+</body>
+</html>
