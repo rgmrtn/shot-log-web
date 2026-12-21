@@ -6,36 +6,155 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>Link test</title>
+<title>Shot Log</title>
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-content: center; text-align: center; padding: 1.5rem;
-         box-sizing: border-box; background: #efe4cc; color: #1d1712; font: 1.1rem/1.5 system-ui, sans-serif }
-  h1 { font-size: 3.4rem; letter-spacing: -.04em; line-height: 1; margin: 0 0 1rem }
-  .ok { color: #2c6e2f } .bad { color: #b3370f }
+  * { box-sizing: border-box }
+  body { margin: 0; background: #efe4cc; color: #1d1712; font: 1rem/1.45 system-ui, sans-serif }
+  main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 3rem }
+  h1 { font-size: 2.2rem; letter-spacing: -.03em; line-height: 1.05; margin: 0 0 .3rem; overflow-wrap: anywhere }
+  p { margin: 0 0 1rem }
+  .actions { display: flex; gap: .6rem; margin: 1.2rem 0 }
+  button { flex: 1; font: inherit; font-weight: 600; padding: .8rem; border: 0; border-radius: .5rem;
+           background: #b3370f; color: #fff; cursor: pointer }
+  button:disabled { background: #cbbd9f; color: #5b5042; cursor: default }
+  ol { list-style: none; margin: 0; padding: 0 }
+  li { display: grid; grid-template-columns: 3.6rem 1fr; padding: .7rem 0; border-top: 1px solid #cdbf9f }
+  .frame { font-size: 1.3rem; font-weight: 700; line-height: 1.2 }
+  .frame small { display: block; font-size: .75rem; font-weight: 400 }
+  .shot { overflow-wrap: anywhere }
+  .shot span { display: block }
+  .dim { color: #5b5042; font-size: .9rem }
 </style>
 </head>
 <body>
 <main>
-  <h1 id="result">Waiting</h1>
-  <p id="detail">Open this page from the link test on the watch.</p>
+  <h1 id="title">Shot Log</h1>
+  <p id="info">On the watch, hold UP and choose Send to phone.</p>
+  <div id="roll" hidden>
+    <div class="actions">
+      <button id="csv">Save CSV</button>
+      <button id="gpx">Save GPX</button>
+    </div>
+    <p class="dim">CSV has every shot. GPX has the places, for maps. The roll is in this page's address and is not
+      sent to the website, but anyone you give the address to can see it.</p>
+    <ol id="shots"></ol>
+  </div>
 </main>
 <script>
-  // The link holds blocks of 100 characters, each starting with its number.
-  const FILL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef";
-  const match = /^#t=(\d+)\.(.*)$/.exec(location.hash);
-  if (match) {
-    const sent = Number(match[1]);
-    const got = match[2];
-    let good = 0;
-    while (good < sent && got.substr(good, 100) === String(good / 100).padStart(3, "0") + "." + FILL) good += 100;
-    const ok = good === sent && got.length === sent;
-    const result = document.getElementById("result");
-    result.textContent = ok ? sent + " OK" : good + " of " + sent;
-    result.className = ok ? "ok" : "bad";
-    document.getElementById("detail").textContent = ok
-      ? "The whole link arrived. Try the next size."
-      : "The link arrived with " + got.length + " characters. The first " + good + " are correct.";
+  const SHOT = ["frame", "exposure", "time", "offset", "lat", "lon", "alt", "quality", "delay", "sun",
+                "lens", "mode", "aperture", "shutter"];
+  const $ = id => document.getElementById(id);
+  const two = n => String(n).padStart(2, "0");
+
+  // Names use ~ and two hex digits for anything but plain letters and digits.
+  function decode(text) {
+    return decodeURIComponent(text.replace(/~([0-9A-F]{2})/g, "%$1"));
   }
+
+  // Returns the roll, null if there is none, or throws if it is damaged.
+  function read(hash) {
+    let text = hash.replace(/^#/, "");
+    while (text.includes("%")) text = decodeURIComponent(text);
+    if (!text) return null;
+    const parts = text.split(";");
+    if (parts[0] !== "v=1") throw new Error("unknown version");
+    if (parts.length < 4 || parts.pop() !== "end") throw new Error("cut off");
+    const [id, camera, film, push, format, length, first, total] = parts[1].split(",");
+    const lenses = parts[2].split(",").map(decode);
+    const shots = parts.slice(3).map(line => {
+      const values = line.split(",");
+      if (values.length !== SHOT.length) throw new Error("bad shot");
+      const shot = Object.fromEntries(SHOT.map((name, i) => [name, values[i]]));
+      shot.lens = lenses[shot.lens];
+      const utc = new Date(shot.time * 1000);
+      const local = new Date((Number(shot.time) + shot.offset * 60) * 1000);
+      if (shot.lens === undefined || isNaN(utc) || isNaN(local)) throw new Error("bad shot");
+      shot.utc = utc.toISOString().replace(".000", "");
+      shot.local = local.toISOString().slice(0, 19);
+      return shot;
+    });
+    return { id, camera: decode(camera), film: decode(film), push, format, length, first: Number(first),
+             total: Number(total), shots };
+  }
+
+  function exposure(shot) {
+    return [shot.mode, shot.aperture && "f/" + shot.aperture, shot.shutter].filter(Boolean).join(" ");
+  }
+
+  function csv(roll) {
+    // Quoted where needed. A leading ' stops a spreadsheet from running a name as a formula.
+    const text = v => { v = /^[=+\-@]/.test(v) ? "'" + v : v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    const rows = roll.shots.map(s => [roll.id, text(roll.camera), text(roll.film), roll.push, roll.format,
+      s.frame, s.exposure, s.local, s.offset, s.lat, s.lon, s.alt, s.quality, s.delay, s.sun,
+      text(s.lens), s.mode, s.aperture, s.shutter].join(","));
+    return "roll,camera,film,push,format,frame,exposure,local_time,utc_offset_min,lat,lon,alt_m,gps_quality,"
+      + "gps_delay_s,sun_deg,lens,mode,aperture,shutter\r\n" + rows.join("\r\n") + "\r\n";
+  }
+
+  function gpx(roll) {
+    const xml = v => v.replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";");
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Shot Log" '
+      + 'xmlns="http://www.topografix.com/GPX/1/1">\n' + roll.shots.filter(s => s.lat).map(s =>
+        `<wpt lat="${xml(s.lat)}" lon="${xml(s.lon)}">` + (s.alt && `<ele>${xml(s.alt)}</ele>`)
+        + `<time>${s.utc}</time><name>${xml("Frame " + s.frame + (s.exposure > 1 ? " x" + s.exposure : ""))}</name>`
+        + `<desc>${xml([roll.film, s.lens, exposure(s)].join(", "))}</desc></wpt>\n`).join("") + "</gpx>\n";
+  }
+
+  // The share sheet on phones, a normal download elsewhere.
+  async function save(roll, type, mime, text) {
+    const part = roll.shots.length < roll.total ? "-from-" + roll.first : "";
+    const name = "roll-" + roll.id.replace(/\W/g, "") + part + "." + type;
+    const file = new File([text], name, { type: mime });
+    if (matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  }
+
+  function add(parent, tag, text, className) {
+    const el = parent.appendChild(document.createElement(tag));
+    el.textContent = text;
+    if (className) el.className = className;
+    return el;
+  }
+
+  function show(roll) {
+    const push = Number(roll.push);
+    $("title").textContent = roll.film + (push ? (push > 0 ? " +" : " ") + push : "");
+    const last = roll.first + roll.shots.length - 1;
+    $("info").textContent = roll.camera + ", roll " + roll.id + ", " + (roll.shots.length < roll.total
+      ? "shots " + roll.first + " to " + last + " of " + roll.total + ". Send the other parts from the watch too."
+      : roll.total + (roll.total === 1 ? " shot" : " shots"));
+    for (const s of roll.shots) {
+      const row = $("shots").appendChild(document.createElement("li"));
+      const frame = add(row, "div", s.frame, "frame");
+      if (s.exposure > 1) add(frame, "small", "x" + s.exposure);
+      const body = add(row, "div", "", "shot");
+      add(body, "span", s.lens + ", " + exposure(s));
+      add(body, "span", s.local.replace("T", " ").slice(0, 16), "dim");
+      add(body, "span", s.lat ? s.lat + ", " + s.lon : "No location", "dim");
+    }
+    $("csv").onclick = () => save(roll, "csv", "text/csv", csv(roll));
+    $("gpx").onclick = () => save(roll, "gpx", "application/gpx+xml", gpx(roll));
+    $("gpx").disabled = !roll.shots.some(s => s.lat);
+    $("roll").hidden = false;
+  }
+
+  let roll = null;
+  try {
+    roll = read(location.hash);
+  } catch (e) {
+    $("title").textContent = "Roll not complete";
+    $("info").textContent = "The link did not arrive in one piece (" + e.message + "). Your roll is still on the watch. Send it again.";
+  }
+  if (roll) show(roll);
+  // A second roll opened in the same tab only changes the part after the #.
+  addEventListener("hashchange", () => location.reload());
 </script>
 </body>
 </html>
