@@ -220,11 +220,14 @@
       for (const name of ["lens", "weather", "comp", "filter"]) shot[name] = shot[name] && words[shot[name]];
       shot.shutter = decode(shot.shutter);  // "2m 30s" has a space
       shot.tags = shot.tags && shot.tags.split(".").map(i => words[i]);
+      // A frame skipped on the watch has no time, and maybe nothing else.
+      shot.missed = shot.time === "";
       const utc = new Date(shot.time * 1000);
       const local = new Date((Number(shot.time) + shot.offset * 60) * 1000);
-      if (!shot.lens || Object.values(shot).concat(shot.tags).includes(undefined) || isNaN(utc) || isNaN(local)) throw new Error("bad shot");
-      shot.utc = utc.toISOString().replace(".000", "");
-      shot.local = local.toISOString().slice(0, 19);
+      if (Object.values(shot).concat(shot.tags).includes(undefined)) throw new Error("bad shot");
+      if (!shot.missed && (!shot.lens || isNaN(utc) || isNaN(local))) throw new Error("bad shot");
+      shot.utc = shot.missed ? "" : utc.toISOString().replace(".000", "");
+      shot.local = shot.missed ? "" : local.toISOString().slice(0, 19);
       return shot;
     });
     return { id, camera: decode(camera), film: decode(film), push, format, length, first: Number(first),
@@ -314,10 +317,10 @@
       const note = frameNote(roll, s);
       if (note) add(frame, "small", note);
       const body = add(row, "div", "", "shot");
-      add(body, "span", s.lens + ", " + exposure(s));
+      add(body, "span", [s.missed && "Missed", s.lens, exposure(s)].filter(Boolean).join(", "));
       if (extras(s)) add(body, "span", extras(s));
       if (s.tags) add(body, "span", s.tags.join(", "), "tags");
-      const taken = s.local.replace("T", " ").slice(0, 16);
+      const taken = s.missed ? "No time" : s.local.replace("T", " ").slice(0, 16);
       add(body, "span", taken, "dim");
       if (weather(s)) add(body, "span", weather(s), "dim");
       const place = s.lat && s.lat + ", " + s.lon;
@@ -329,7 +332,7 @@
         map.rel = "noopener noreferrer";
       }
       const line = $("rows").appendChild(document.createElement("tr"));
-      for (const text of [s.frame + (note && " (" + note + ")"), s.lens, exposure(s), extras(s), taken, place,
+      for (const text of [s.frame + (note && " (" + note + ")"), [s.missed && "Missed", s.lens].filter(Boolean).join(", "), exposure(s), extras(s), taken, place,
         weather(s), s.tags && s.tags.join(", ")]) add(line, "td", text);
     }
     $("csv").onclick = () => save(roll, "csv", "text/csv", csv(roll));
